@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>欧姆科技 · 业务看板</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --line:#e6e8ee; --text:#1b2330; --muted:#6b7586;
+    --brand:#FFA300; --ok:#15803d; --warn:#b45309; --bad:#c62828; --info:#2563eb;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.04), 0 6px 24px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--info);text-decoration:none}
+  a:hover{text-decoration:underline}
+  button,input,select{font:inherit}
+  [hidden]{display:none !important}
+
+  /* ---------- lock ---------- */
+  .lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:radial-gradient(1200px 600px at 50% -10%, #fff4dd 0%, #f5f6f8 55%);z-index:50}
+  .lock-card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;box-shadow:var(--shadow);padding:32px 28px 26px;text-align:center}
+  .lock-card .logo{font-weight:800;font-size:20px;letter-spacing:.3px}
+  .lock-card .logo span,.brand span{color:var(--brand)}
+  .lock-card h1{font-size:22px;margin:14px 0 4px}
+  .lock-card .sub{color:var(--muted);font-size:13px;margin:0 0 22px}
+  #lock-form{display:flex;flex-direction:column;gap:10px}
+  #pw{width:100%;padding:11px 13px;border:1px solid #cfd5df;border-radius:10px;background:#fff;outline:none}
+  #pw:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(255,163,0,.18)}
+  #unlock-btn{padding:11px 13px;border:0;border-radius:10px;background:var(--brand);color:#2a1a00;
+    font-weight:700;cursor:pointer}
+  #unlock-btn:hover{filter:brightness(.96)}
+  #unlock-btn:disabled{opacity:.6;cursor:default}
+  .lock-msg{min-height:20px;margin:12px 0 0;font-size:13px;color:var(--bad)}
+  .lock-msg.ok{color:var(--muted)}
+
+  /* ---------- layout ---------- */
+  .topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{font-weight:800;font-size:16px;display:flex;align-items:center;gap:8px}
+  .brand small{font-weight:500;color:var(--muted);font-size:12px}
+  .top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+  main{max-width:1180px;margin:0 auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:16px}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font-size:12px}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px;box-shadow:var(--shadow)}
+  .kpi .k-label{color:var(--muted);font-size:12px}
+  .kpi .k-value{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:.2px;word-break:break-all}
+  .kpi .k-sub{color:var(--muted);font-size:11px;margin-top:2px}
+  .kpi.bad .k-value{color:var(--bad)} .kpi.warn .k-value{color:var(--warn)} .kpi.ok .k-value{color:var(--ok)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 18px;box-shadow:var(--shadow)}
+  .panel h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-weight:400;font-size:12px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .panel-head h2{margin:0}
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #q{padding:7px 11px;border:1px solid #cfd5df;border-radius:9px;min-width:220px;outline:none}
+  #q:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(255,163,0,.16)}
+  .check{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;cursor:pointer;user-select:none}
+
+  /* funnel */
+  .funnel{display:flex;flex-direction:column;gap:7px}
+  .f-row{display:grid;grid-template-columns:96px 1fr 44px 96px;align-items:center;gap:10px;padding:3px 6px;
+    border-radius:8px;cursor:pointer}
+  .f-row:hover{background:#fafbfc}
+  .f-row.on{background:#fff5e0}
+  .f-name{font-size:13px;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .f-bar{height:10px;border-radius:6px;background:#eef0f4;overflow:hidden}
+  .f-bar i{display:block;height:100%;border-radius:6px;opacity:.85}
+  .f-count{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .f-amount{color:var(--muted);text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+
+  /* alerts */
+  .alerts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .a-group{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fcfcfd}
+  .a-group h3{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+  .a-group h3 b{font-weight:700}
+  .a-group.bad h3 b{color:var(--bad)} .a-group.warn h3 b{color:var(--warn)} .a-group.ok h3 b{color:var(--ok)}
+  .a-group ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto}
+  .a-group li{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;cursor:pointer;padding:2px 4px;border-radius:6px}
+  .a-group li:hover{background:#f1f3f6}
+  .a-group li .who{font-weight:600}
+  .a-group li .what{color:var(--muted)}
+  .a-group .none{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;padding:0 6px;border-radius:999px;font-size:11px;line-height:18px;
+    background:#f1f3f6;color:#4b5563;white-space:nowrap}
+
+  /* chips */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+  .chip{border:1px solid var(--line);background:#fff;color:#384152;border-radius:999px;
+    padding:3px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .chip:hover{border-color:#c9cfda}
+  .chip.on{background:#1b2330;color:#fff;border-color:#1b2330}
+
+  /* table */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;min-width:880px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+  th{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap;position:sticky;top:0;background:#fff}
+  tbody tr:hover{background:#fafbfc}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.nw{white-space:nowrap}
+  .client{font-weight:700}
+  .pname{color:var(--muted);font-size:12px}
+  .pid{color:var(--muted);font-size:12px;white-space:nowrap}
+  .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .flag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;font-size:11px;white-space:nowrap}
+  .flag.bad{background:#fdecea;color:var(--bad)}
+  .flag.warn{background:#fff4e0;color:var(--warn)}
+  .flag.gray{background:#eef0f4;color:#5b6472}
+  .empty{color:var(--muted);text-align:center;padding:18px 0 6px;margin:0}
+
+  /* report */
+  .md h1,.md h2,.md h3,.md h4{margin:14px 0 6px;line-height:1.35}
+  .md h2{font-size:17px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+  .md h3{font-size:15px;color:#2a3342}
+  .md p{margin:7px 0}
+  .md ul,.md ol{margin:6px 0;padding-left:22px}
+  .md li{margin:3px 0}
+  .md blockquote{margin:8px 0;padding:8px 12px;background:#fff8ea;border-left:3px solid var(--brand);border-radius:6px}
+  .md code{background:#f1f3f6;padding:1px 5px;border-radius:4px;font-size:12.5px;
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  .md pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;overflow:auto}
+  .md pre code{background:none;color:inherit;padding:0}
+  .md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+  .md .table-wrap{margin:8px 0}
+  .md table{min-width:0}
+  #report-select{padding:6px 9px;border:1px solid #cfd5df;border-radius:8px;background:#fff}
+
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(3,1fr)}
+    .alerts{grid-template-columns:1fr}
+    .f-row{grid-template-columns:84px 1fr 36px 86px;gap:8px}
+  }
+  @media (max-width:560px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .kpi .k-value{font-size:19px}
+    .topbar{padding:9px 12px}
+    main{padding:12px 10px 30px}
+    .panel{padding:13px 12px}
+    .f-row{grid-template-columns:94px 1fr 26px;gap:6px}
+    .f-name{font-size:12px;white-space:nowrap}
+    .f-amount{display:none}
+    .brand small{display:none}
+    #q{min-width:0;width:100%}
+  }
+</style>
+</head>
+<body>
+
+<div id="lock" class="lock">
+  <div class="lock-card">
+    <div class="logo">Das<span>Ohm</span></div>
+    <h1>业务进度看板</h1>
+    <p class="sub">武汉欧姆科技有限公司 · 内部信息</p>
+    <form id="lock-form" autocomplete="off">
+      <input id="pw" type="password" placeholder="输入访问口令" autocomplete="off" autofocus>
+      <button type="submit" id="unlock-btn">解锁看板</button>
+    </form>
+    <p id="lock-msg" class="lock-msg"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand">Das<span>Ohm</span> 业务看板 <small>武汉欧姆科技 · 内部</small></div>
+    <div class="top-meta">
+      <span id="gen-time"></span>
+      <a href="#" id="lock-link">锁定</a>
+    </div>
+  </header>
+
+  <main>
+    <section id="kpis" class="kpis"></section>
+
+    <section class="panel">
+      <h2>阶段漏斗 <span class="hint">点击阶段可筛选下方项目列表</span></h2>
+      <div id="funnel" class="funnel"></div>
+    </section>
+
+    <section class="panel">
+      <h2>需要关注</h2>
+      <div id="alerts" class="alerts"></div>
+    </section>
+
+    <section class="panel" id="table-panel">
+      <div class="panel-head">
+        <h2>项目台账</h2>
+        <div class="controls">
+          <input id="q" type="search" placeholder="搜索客户 / 项目 / 下一步…">
+          <label class="check"><input type="checkbox" id="hide-closed" checked> 隐藏 完结/暂停/丢单</label>
+        </div>
+      </div>
+      <div id="stage-chips" class="chips"></div>
+      <div class="table-wrap">
+        <table id="table">
+          <thead>
+            <tr>
+              <th>编号</th><th>客户 / 项目</th><th>阶段</th><th>金额</th>
+              <th>下次跟进</th><th>最后更新</th><th>下一步</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p id="table-empty" class="empty" hidden>没有匹配的项目</p>
+    </section>
+
+    <section class="panel" id="report-panel" hidden>
+      <div class="panel-head">
+        <h2>报告</h2>
+        <select id="report-select"></select>
+      </div>
+      <div id="report" class="md"></div>
+    </section>
+  </main>
+
+  <footer>
+    数据在浏览器本地用口令解密，不在网络上传输明文。
+    <span id="foot-gen"></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmtMoney = (n) => (n === null || n === undefined || n === '' || isNaN(Number(n))) ? '—' : '¥' + Number(n).toLocaleString('zh-CN');
+  const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const STAGE_COLOR = {
+    '线索':'#64748b','需求确认':'#0ea5e9','方案/报价':'#2563eb','商务谈判':'#d97706',
+    '已签约':'#7c3aed','生产中/交付':'#0f766e','已验收':'#15803d','已回款':'#166534',
+    '完结':'#6b7280','暂停':'#9ca3af','丢单':'#dc2626','待确认':'#b45309'
+  };
+  const colorOf = (st) => STAGE_COLOR[st] || '#64748b';
+
+  let DATA = null;
+  const state = { stage: '', q: '', hideClosed: true, reportIdx: 0 };
+
+  // ---------------- 解密 ----------------
+  async function unlockWith(pw, remember) {
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error('当前环境不支持浏览器解密（需通过 HTTPS 或 localhost 访问）');
+    }
+    const res = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('数据文件读取失败（HTTP ' + res.status + '）');
+    const env = await res.json();
+    if (!env || !env.kdf || !env.cipher) throw new Error('数据文件格式不正确');
+    const salt = b64ToBytes(env.kdf.salt);
+    const iv = b64ToBytes(env.cipher.iv);
+    const ct = b64ToBytes(env.cipher.data);
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: salt, iterations: env.kdf.iterations, hash: 'SHA-256' },
+      baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+    );
+    let plain;
+    try {
+      plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+    } catch (e) {
+      throw new Error('口令不正确');
+    }
+    let data;
+    try { data = JSON.parse(new TextDecoder().decode(plain)); }
+    catch (e) { throw new Error('数据解密后无法解析'); }
+    DATA = data;
+    if (remember) { try { sessionStorage.setItem('ohm_pw', pw); } catch (e) {} }
+    renderAll();
+  }
+
+  // ---------------- 渲染：KPI ----------------
+  function renderKpis() {
+    const s = DATA.stats;
+    const items = [
+      { label: '活跃项目', value: s.active, sub: '共 ' + s.total_projects + ' 个项目' },
+      { label: '在谈金额', value: fmtMoney(s.negotiating_amount), sub: '线索 ~ 商务谈判' },
+      { label: '已签约及以后', value: fmtMoney(s.signed_amount), sub: '已签约 ~ 已回款 / 完结' },
+      { label: '逾期跟进', value: s.overdue, tone: s.overdue ? 'bad' : 'ok', sub: '下次跟进已过期' },
+      { label: '停滞 ≥' + DATA.stale_days + ' 天', value: s.stale, tone: s.stale ? 'warn' : '', sub: '活跃项目未更新' },
+      { label: '待确认阶段', value: s.pending_stage, tone: s.pending_stage ? 'warn' : '', sub: '需人工确认' }
+    ];
+    $('#kpis').innerHTML = items.map((it) =>
+      '<div class="kpi ' + (it.tone || '') + '">' +
+        '<div class="k-label">' + esc(it.label) + '</div>' +
+        '<div class="k-value">' + esc(it.value) + '</div>' +
+        '<div class="k-sub">' + esc(it.sub || '') + '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  // ---------------- 渲染：阶段漏斗 ----------------
+  function renderFunnel() {
+    const stages = DATA.stages || [];
+    const max = Math.max(1, ...stages.map((x) => x.count));
+    $('#funnel').innerHTML = stages.map((st) => {
+      const c = colorOf(st.name);
+      const w = Math.round((st.count / max) * 100);
+      const on = state.stage === st.name ? ' on' : '';
+      return '<div class="f-row' + on + '" data-stage="' + esc(st.name) + '">' +
+        '<div class="f-name"><span class="dot" style="background:' + c + '"></span>' + esc(st.name) + '</div>' +
+        '<div class="f-bar"><i style="width:' + (st.count ? Math.max(w, 4) : 0) + '%;background:' + c + '"></i></div>' +
+        '<div class="f-count">' + st.count + '</div>' +
+        '<div class="f-amount">' + (st.amount ? fmtMoney(st.amount) : '—') + '</div>' +
+      '</div>';
+    }).join('');
+    document.querySelectorAll('.f-row').forEach((el) => {
+      el.addEventListener('click', () => {
+        const st = el.getAttribute('data-stage');
+        state.stage = (state.stage === st) ? '' : st;
+        renderFunnel(); renderChips(); renderTable();
+      });
+    });
+  }
+
+  // ---------------- 渲染：需要关注 ----------------
+  function renderAlerts() {
+    const groups = DATA.alert_groups || [];
+    if (!groups.length) { $('#alerts').innerHTML = '<div class="none">暂无提醒</div>'; return; }
+    $('#alerts').innerHTML = groups.map((g) => {
+      let inner = '';
+      if (!g.items || !g.items.length) {
+        inner = '<div class="none">无</div>';
+      } else {
+        inner = '<ul>' + g.items.map((it) => {
+          return '<li data-client="' + esc(it.client) + '">' +
+            '<span class="who">' + esc(it.client) + '</span>' +
+            '<span class="what">· ' + esc(it.name) + '</span>' +
+            (it.extra ? '<span class="tag">' + esc(it.extra) + '</span>' : '') +
+          '</li>';
+        }).join('') + '</ul>';
+      }
+      return '<div class="a-group ' + esc(g.tone || '') + '">' +
+        '<h3><span>' + esc(g.title) + '</span><b>' + (g.items ? g.items.length : 0) + '</b></h3>' + inner + '</div>';
+    }).join('');
+    document.querySelectorAll('#alerts li[data-client]').forEach((li) => {
+      li.addEventListener('click', () => {
+        state.stage = '';
+        state.q = li.getAttribute('data-client');
+        $('#q').value = state.q;
+        renderFunnel(); renderChips(); renderTable();
+        const el = $('#table-panel');
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
+
+  // ---------------- 渲染：阶段筛选 chips ----------------
+  function renderChips() {
+    const stages = DATA.stages || [];
+    const chips = ['<button class="chip' + (state.stage === '' ? ' on' : '') + '" data-stage="">全部</button>'];
+    stages.forEach((st) => {
+      chips.push('<button class="chip' + (state.stage === st.name ? ' on' : '') + '" data-stage="' + esc(st.name) + '">' +
+        esc(st.name) + ' ' + st.count + '</button>');
+    });
+    $('#stage-chips').innerHTML = chips.join('');
+    document.querySelectorAll('#stage-chips .chip').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.stage = el.getAttribute('data-stage') || '';
+        renderFunnel(); renderChips(); renderTable();
+      });
+    });
+  }
+
+  // ---------------- 渲染：项目表 ----------------
+  function renderTable() {
+    const q = (state.q || '').trim().toLowerCase();
+    const closed = DATA.closed_stages || [];
+    const hideClosed = state.hideClosed && !closed.includes(state.stage);
+    const rows = (DATA.projects || []).filter((p) => {
+      if (state.stage && p.stage !== state.stage) return false;
+      if (hideClosed && closed.includes(p.stage)) return false;
+      if (q) {
+        const hay = [p.id, p.client, p.name, p.next_step, p.owner, p.stage].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    $('#tbody').innerHTML = rows.map((p) => {
+      const c = colorOf(p.stage);
+      const fl = p.flags || {};
+      let follow = '—', followFlag = '';
+      if (p.next_follow) {
+        follow = esc(p.next_follow);
+        if (fl.overdue_days !== null && fl.overdue_days !== undefined) {
+          followFlag = '<span class="flag bad">逾期' + fl.overdue_days + '天</span>';
+        } else if (fl.due_days !== null && fl.due_days !== undefined) {
+          followFlag = '<span class="flag warn">' + fl.due_days + '天后</span>';
+        }
+      }
+      let upd = p.last_update ? esc(p.last_update) : '—';
+      if (fl.stale) upd += '<span class="flag gray">停滞</span>';
+      return '<tr>' +
+        '<td class="pid">' + esc(p.id) + '</td>' +
+        '<td><div class="client">' + esc(p.client) + '</div><div class="pname">' + esc(p.name) + '</div></td>' +
+        '<td class="nw"><span class="badge" style="background:' + c + '1a;color:' + c + '">' + esc(p.stage) + '</span></td>' +
+        '<td class="num">' + fmtMoney(p.amount) + '</td>' +
+        '<td class="nw">' + follow + followFlag + '</td>' +
+        '<td class="nw">' + upd + '</td>' +
+        '<td>' + (p.next_step ? esc(p.next_step) : '<span class="pname">—</span>') + '</td>' +
+      '</tr>';
+    }).join('');
+    $('#table-empty').hidden = rows.length > 0;
+  }
+
+  // ---------------- 渲染：报告 (极简 Markdown) ----------------
+  function mdInline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+  function mdToHtml(md) {
+    const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+    let html = '', i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^```/.test(line)) {
+        const buf = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++;
+        html += '<pre><code>' + esc(buf.join('\n')) + '</code></pre>';
+        continue;
+      }
+      let m;
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+        const lv = Math.min(4, m[1].length + 1);
+        html += '<h' + lv + '>' + mdInline(m[2]) + '</h' + lv + '>';
+        i++; continue;
+      }
+      if (/^\s*---+\s*$/.test(line)) { html += '<hr>'; i++; continue; }
+      if (/^>\s?/.test(line)) {
+        const buf = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^>\s?/, '')); i++; }
+        html += '<blockquote>' + buf.map(mdInline).join('<br>') + '</blockquote>';
+        continue;
+      }
+      if (/^\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+        const head = line.split('|').slice(1, -1).map((s) => s.trim());
+        i += 2;
+        const rows = [];
+        while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) {
+          rows.push(lines[i].split('|').slice(1, -1).map((s) => s.trim()));
+          i++;
+        }
+        html += '<div class="table-wrap"><table><thead><tr>' +
+          head.map((h) => '<th>' + mdInline(h) + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + r.map((c) => '<td>' + mdInline(c) + '</td>').join('') + '</tr>').join('') +
+          '</tbody></table></div>';
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          let it = lines[i].replace(/^\s*[-*]\s+/, '');
+          it = it.replace(/^\[ \]\s*/, '☐ ').replace(/^\[[xX]\]\s*/, '☑ ');
+          items.push('<li>' + mdInline(it) + '</li>');
+          i++;
+        }
+        html += '<ul>' + items.join('') + '</ul>';
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          let it = lines[i].replace(/^\s*\d+\.\s+/, '');
+          it = it.replace(/^\[ \]\s*/, '☐ ').replace(/^\[[xX]\]\s*/, '☑ ');
+          items.push('<li>' + mdInline(it) + '</li>');
+          i++;
+        }
+        html += '<ol>' + items.join('') + '</ol>';
+        continue;
+      }
+      if (!line.trim()) { i++; continue; }
+      html += '<p>' + mdInline(line) + '</p>';
+      i++;
+    }
+    return html;
+  }
+  function renderReports() {
+    const reports = DATA.reports || [];
+    if (!reports.length) { $('#report-panel').hidden = true; return; }
+    $('#report-panel').hidden = false;
+    const sel = $('#report-select');
+    sel.innerHTML = reports.map((r, idx) => '<option value="' + idx + '">' + esc(r.name) + '</option>').join('');
+    if (state.reportIdx >= reports.length) state.reportIdx = 0;
+    sel.value = String(state.reportIdx);
+    $('#report').innerHTML = mdToHtml(reports[state.reportIdx].text);
+    sel.onchange = () => { state.reportIdx = Number(sel.value) || 0; $('#report').innerHTML = mdToHtml(reports[state.reportIdx].text); };
+  }
+
+  // ---------------- 总渲染 ----------------
+  function renderAll() {
+    $('#lock').hidden = true;
+    $('#app').hidden = false;
+    document.title = '欧姆业务看板 · ' + (DATA.today || '');
+    const gen = String(DATA.generated_at || '').replace('T', ' ').slice(0, 16);
+    $('#gen-time').textContent = '数据更新 ' + gen;
+    $('#foot-gen').textContent = ' 生成时间：' + gen;
+    renderKpis(); renderFunnel(); renderAlerts(); renderChips(); renderTable(); renderReports();
+  }
+
+  // ---------------- 事件 ----------------
+  $('#lock-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const pw = $('#pw').value;
+    const msg = $('#lock-msg');
+    if (!pw) { msg.textContent = '请输入口令'; return; }
+    const btn = $('#unlock-btn');
+    btn.disabled = true; msg.className = 'lock-msg ok'; msg.textContent = '解锁中…';
+    try {
+      await unlockWith(pw, true);
+      msg.textContent = '';
+    } catch (e) {
+      msg.className = 'lock-msg';
+      msg.textContent = (e && e.message) ? e.message : '解锁失败';
+      $('#pw').select();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#q').addEventListener('input', (ev) => { state.q = ev.target.value; renderTable(); });
+  $('#hide-closed').addEventListener('change', (ev) => { state.hideClosed = ev.target.checked; renderTable(); });
+  $('#lock-link').addEventListener('click', (ev) => {
+    ev.preventDefault();
+    try { sessionStorage.removeItem('ohm_pw'); } catch (e) {}
+    location.reload();
+  });
+
+  // ---------------- 启动 ----------------
+  (async function init() {
+    let saved = null;
+    try { saved = sessionStorage.getItem('ohm_pw'); } catch (e) {}
+    if (saved) {
+      try { await unlockWith(saved, true); return; } catch (e) { try { sessionStorage.removeItem('ohm_pw'); } catch (e2) {} }
+    }
+    $('#lock').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>
