@@ -202,9 +202,10 @@
       <div class="panel-head">
         <h2>嘉立创订单 <span class="hint" id="order-hint"></span></h2>
         <div class="controls">
+          <select id="kind-filter"><option value="">全部类型</option></select>
           <select id="order-filter">
             <option value="">全部订单</option>
-            <option value="active">只看在途</option>
+            <option value="active">只看进行中</option>
             <option value="done">已完成 / 取消</option>
           </select>
         </div>
@@ -220,6 +221,7 @@
           <tbody id="orders-body"></tbody>
         </table>
       </div>
+      <p id="orders-more" class="empty" hidden></p>
       <p id="orders-empty" class="empty" hidden>没有匹配的订单</p>
     </section>
 
@@ -276,7 +278,7 @@
   const colorOf = (st) => STAGE_COLOR[st] || '#64748b';
 
   let DATA = null;
-  const state = { stage: '', q: '', hideClosed: true, reportIdx: 0 };
+  const state = { stage: '', q: '', hideClosed: true, reportIdx: 0, kind: '' };
 
   // ---------------- 解密 ----------------
   async function unlockWith(pw, remember) {
@@ -461,9 +463,28 @@
     if (!orders.length) { panel.hidden = true; return; }
     panel.hidden = false;
     const st = DATA.order_stats || {};
-    $('#order-hint').textContent = '在途 ' + (st.in_progress || 0) + ' 单 · 本月 ' + (st.month_count || 0) + ' 单 ' + fmtMoney(st.month_amount) + ' · 累计 ' + (st.total || orders.length) + ' 单 ' + fmtMoney(st.total_amount);
+    $('#order-hint').textContent = '进行中 ' + (st.in_progress || 0) + ' 单 · 本月 ' + (st.month_count || 0) + ' 单 ' + fmtMoney(st.month_amount) + ' · 累计 ' + (st.total || orders.length) + ' 单 ' + fmtMoney(st.total_amount);
+    const kindSel = $('#kind-filter');
+    const kinds = [];
+    orders.forEach((o) => { if (o.kind && kinds.indexOf(o.kind) < 0) kinds.push(o.kind); });
+    kindSel.innerHTML = '<option value="">全部类型</option>' + kinds.map((k) => '<option value="' + esc(k) + '">' + esc(k) + '</option>').join('');
+    kindSel.value = state.kind;
     const mode = $('#order-filter').value || '';
-    const rows = orders.filter((o) => mode === '' ? true : (mode === 'active' ? !isDoneOrder(o.status) : isDoneOrder(o.status)));
+    const filtered = orders.filter((o) => {
+      if (state.kind && o.kind !== state.kind) return false;
+      if (mode === 'active') return !isDoneOrder(o.status);
+      if (mode === 'done') return isDoneOrder(o.status);
+      return true;
+    });
+    const LIMIT = 150;
+    const rows = filtered.slice(0, LIMIT);
+    const more = $('#orders-more');
+    if (filtered.length > LIMIT) {
+      more.hidden = false;
+      more.textContent = '仅显示最近 ' + LIMIT + ' 条（筛选后共 ' + filtered.length + ' 条，可用类型/状态筛选缩小范围）';
+    } else {
+      more.hidden = true;
+    }
     $('#orders-body').innerHTML = rows.map((o) => {
       const c = statusColor(o.status);
       const noHtml = o.url
@@ -475,18 +496,20 @@
           (o.project_name ? '<div class="pname">' + esc(o.project_name) + '</div>' : '');
       }
       const qty = (o.qty === '' || o.qty === null || o.qty === undefined) ? '—' : esc(o.qty);
+      const prog = (o.progress && o.progress !== o.status) ? '<div class="pname">' + esc(o.progress) + '</div>' : '';
       return '<tr>' +
         '<td class="nw">' + (o.date ? esc(o.date) : '—') + '</td>' +
         '<td><div class="client">' + noHtml + '</div><div class="pname">' + esc(o.kind || '') + '</div></td>' +
         '<td>' + (o.title ? esc(o.title) : '<span class="pname">—</span>') + (o.note ? '<div class="pname">' + esc(o.note) + '</div>' : '') + '</td>' +
         '<td class="num">' + qty + '</td>' +
         '<td class="num">' + fmtMoney(o.amount) + '</td>' +
-        '<td class="nw">' + (o.status ? '<span class="badge" style="background:' + c + '1a;color:' + c + '">' + esc(o.status) + '</span>' : '—') + '</td>' +
+        '<td class="nw">' + (o.status ? '<span class="badge" style="background:' + c + '1a;color:' + c + '">' + esc(o.status) + '</span>' : '—') + prog + '</td>' +
         '<td class="nw">' + (o.eta ? esc(o.eta) : '—') + '</td>' +
         '<td>' + projCell + '</td>' +
       '</tr>';
     }).join('');
     $('#orders-empty').hidden = rows.length > 0;
+    if (!rows.length) more.hidden = true;
     document.querySelectorAll('#orders-body .proj-link').forEach((el) => {
       el.addEventListener('click', () => {
         state.stage = '';
@@ -618,6 +641,7 @@
   $('#q').addEventListener('input', (ev) => { state.q = ev.target.value; renderTable(); });
   $('#hide-closed').addEventListener('change', (ev) => { state.hideClosed = ev.target.checked; renderTable(); });
   $('#order-filter').addEventListener('change', renderOrders);
+  $('#kind-filter').addEventListener('change', (ev) => { state.kind = ev.target.value; renderOrders(); });
   $('#lock-link').addEventListener('click', (ev) => {
     ev.preventDefault();
     try { sessionStorage.removeItem('ohm_pw'); } catch (e) {}
