@@ -138,7 +138,7 @@
   .md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   .md .table-wrap{margin:8px 0}
   .md table{min-width:0}
-  #report-select,#order-filter{padding:6px 9px;border:1px solid #cfd5df;border-radius:8px;background:#fff}
+  #report-select,#order-filter,#kind-filter{padding:6px 9px;border:1px solid #cfd5df;border-radius:8px;background:#fff}
   .proj-link{color:var(--info);font-weight:600;cursor:pointer}
   .proj-link:hover{text-decoration:underline}
 
@@ -208,6 +208,7 @@
             <option value="active">只看进行中</option>
             <option value="done">已完成 / 取消</option>
           </select>
+          <label class="check" title="按订单的下单日期计算，取消勾选可显示全部"><input type="checkbox" id="hide-old-shipped" checked> 隐藏发货超过 3 天</label>
         </div>
       </div>
       <div class="table-wrap">
@@ -278,7 +279,7 @@
   const colorOf = (st) => STAGE_COLOR[st] || '#64748b';
 
   let DATA = null;
-  const state = { stage: '', q: '', hideClosed: true, reportIdx: 0, kind: '' };
+  const state = { stage: '', q: '', hideClosed: true, reportIdx: 0, kind: '', hideOldShipped: true };
 
   // ---------------- 解密 ----------------
   async function unlockWith(pw, remember) {
@@ -449,6 +450,15 @@
   // ---------------- 渲染：嘉立创订单 ----------------
   const DONE_STATUS = ['已完成','已完成收货','已收货','已取消','已退款','已关闭','交易完成','已完结','完成'];
   const isDoneOrder = (s) => DONE_STATUS.indexOf(s) >= 0;
+  function daysSince(dateStr) {
+    if (!dateStr) return 0;
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+    if (!m) return 0;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((today - d) / 86400000);
+  }
   function statusColor(s) {
     if (!s) return '#64748b';
     if (isDoneOrder(s)) return (s.indexOf('取消') >= 0 || s.indexOf('关闭') >= 0 || s.indexOf('退款') >= 0) ? '#6b7280' : '#15803d';
@@ -471,6 +481,7 @@
     kindSel.value = state.kind;
     const mode = $('#order-filter').value || '';
     const filtered = orders.filter((o) => {
+      if (state.hideOldShipped && o.status === '已发货' && daysSince(o.date) > 3) return false;
       if (state.kind && o.kind !== state.kind) return false;
       if (mode === 'active') return !isDoneOrder(o.status);
       if (mode === 'done') return isDoneOrder(o.status);
@@ -642,6 +653,7 @@
   $('#hide-closed').addEventListener('change', (ev) => { state.hideClosed = ev.target.checked; renderTable(); });
   $('#order-filter').addEventListener('change', renderOrders);
   $('#kind-filter').addEventListener('change', (ev) => { state.kind = ev.target.value; renderOrders(); });
+  $('#hide-old-shipped').addEventListener('change', (ev) => { state.hideOldShipped = ev.target.checked; renderOrders(); });
   $('#lock-link').addEventListener('click', (ev) => {
     ev.preventDefault();
     try { sessionStorage.removeItem('ohm_pw'); } catch (e) {}
