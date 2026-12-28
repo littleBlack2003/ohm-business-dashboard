@@ -231,7 +231,7 @@
         <h2>项目台账</h2>
         <div class="controls">
           <input id="q" type="search" placeholder="搜索客户 / 项目 / 下一步…">
-          <label class="check"><input type="checkbox" id="hide-closed" checked> 隐藏 完结/暂停/丢单</label>
+          <label class="check"><input type="checkbox" id="hide-closed" checked> 隐藏 完结/搁置/暂停/丢单</label>
         </div>
       </div>
       <div id="stage-chips" class="chips"></div>
@@ -274,7 +274,7 @@
   const STAGE_COLOR = {
     '线索':'#64748b','需求确认':'#0ea5e9','方案/报价':'#2563eb','商务谈判':'#d97706',
     '已签约':'#7c3aed','生产中/交付':'#0f766e','已验收':'#15803d','已回款':'#166534',
-    '完结':'#6b7280','暂停':'#9ca3af','丢单':'#dc2626','待确认':'#b45309'
+    '完结':'#6b7280','搁置':'#475569','暂停':'#9ca3af','丢单':'#dc2626','待确认':'#b45309'
   };
   const colorOf = (st) => STAGE_COLOR[st] || '#64748b';
 
