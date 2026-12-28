@@ -138,7 +138,9 @@
   .md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   .md .table-wrap{margin:8px 0}
   .md table{min-width:0}
-  #report-select{padding:6px 9px;border:1px solid #cfd5df;border-radius:8px;background:#fff}
+  #report-select,#order-filter{padding:6px 9px;border:1px solid #cfd5df;border-radius:8px;background:#fff}
+  .proj-link{color:var(--info);font-weight:600;cursor:pointer}
+  .proj-link:hover{text-decoration:underline}
 
   @media (max-width:900px){
     .kpis{grid-template-columns:repeat(3,1fr)}
@@ -194,6 +196,31 @@
     <section class="panel">
       <h2>需要关注</h2>
       <div id="alerts" class="alerts"></div>
+    </section>
+
+    <section class="panel" id="orders-panel" hidden>
+      <div class="panel-head">
+        <h2>嘉立创订单 <span class="hint" id="order-hint"></span></h2>
+        <div class="controls">
+          <select id="order-filter">
+            <option value="">全部订单</option>
+            <option value="active">只看在途</option>
+            <option value="done">已完成 / 取消</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>下单日期</th><th>订单号 / 类型</th><th>内容</th><th>数量</th>
+              <th>金额</th><th>状态</th><th>交期</th><th>关联项目</th>
+            </tr>
+          </thead>
+          <tbody id="orders-body"></tbody>
+        </table>
+      </div>
+      <p id="orders-empty" class="empty" hidden>没有匹配的订单</p>
     </section>
 
     <section class="panel" id="table-panel">
@@ -417,6 +444,61 @@
     $('#table-empty').hidden = rows.length > 0;
   }
 
+  // ---------------- 渲染：嘉立创订单 ----------------
+  const DONE_STATUS = ['已完成','已完成收货','已收货','已取消','已退款','已关闭','交易完成','已完结','完成'];
+  const isDoneOrder = (s) => DONE_STATUS.indexOf(s) >= 0;
+  function statusColor(s) {
+    if (!s) return '#64748b';
+    if (isDoneOrder(s)) return (s.indexOf('取消') >= 0 || s.indexOf('关闭') >= 0 || s.indexOf('退款') >= 0) ? '#6b7280' : '#15803d';
+    if (s.indexOf('发货') >= 0 || s.indexOf('物流') >= 0 || s.indexOf('运输') >= 0) return '#0f766e';
+    if (s.indexOf('付款') >= 0 || s.indexOf('支付') >= 0) return '#dc2626';
+    if (s.indexOf('审核') >= 0 || s.indexOf('确认') >= 0 || s.indexOf('生产') >= 0 || s.indexOf('拼板') >= 0) return '#b45309';
+    return '#2563eb';
+  }
+  function renderOrders() {
+    const orders = DATA.orders || [];
+    const panel = $('#orders-panel');
+    if (!orders.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const st = DATA.order_stats || {};
+    $('#order-hint').textContent = '在途 ' + (st.in_progress || 0) + ' 单 · 本月 ' + (st.month_count || 0) + ' 单 ' + fmtMoney(st.month_amount) + ' · 累计 ' + (st.total || orders.length) + ' 单 ' + fmtMoney(st.total_amount);
+    const mode = $('#order-filter').value || '';
+    const rows = orders.filter((o) => mode === '' ? true : (mode === 'active' ? !isDoneOrder(o.status) : isDoneOrder(o.status)));
+    $('#orders-body').innerHTML = rows.map((o) => {
+      const c = statusColor(o.status);
+      const noHtml = o.url
+        ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">' + esc(o.no) + '</a>'
+        : esc(o.no);
+      let projCell = '<span class="pname">—</span>';
+      if (o.project || o.client) {
+        projCell = '<span class="proj-link" data-query="' + esc(o.client || o.project) + '">' + esc(o.client || o.project) + '</span>' +
+          (o.project_name ? '<div class="pname">' + esc(o.project_name) + '</div>' : '');
+      }
+      const qty = (o.qty === '' || o.qty === null || o.qty === undefined) ? '—' : esc(o.qty);
+      return '<tr>' +
+        '<td class="nw">' + (o.date ? esc(o.date) : '—') + '</td>' +
+        '<td><div class="client">' + noHtml + '</div><div class="pname">' + esc(o.kind || '') + '</div></td>' +
+        '<td>' + (o.title ? esc(o.title) : '<span class="pname">—</span>') + (o.note ? '<div class="pname">' + esc(o.note) + '</div>' : '') + '</td>' +
+        '<td class="num">' + qty + '</td>' +
+        '<td class="num">' + fmtMoney(o.amount) + '</td>' +
+        '<td class="nw">' + (o.status ? '<span class="badge" style="background:' + c + '1a;color:' + c + '">' + esc(o.status) + '</span>' : '—') + '</td>' +
+        '<td class="nw">' + (o.eta ? esc(o.eta) : '—') + '</td>' +
+        '<td>' + projCell + '</td>' +
+      '</tr>';
+    }).join('');
+    $('#orders-empty').hidden = rows.length > 0;
+    document.querySelectorAll('#orders-body .proj-link').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.stage = '';
+        state.q = el.getAttribute('data-query') || '';
+        $('#q').value = state.q;
+        renderFunnel(); renderChips(); renderTable();
+        const t = $('#table-panel');
+        if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
+
   // ---------------- 渲染：报告 (极简 Markdown) ----------------
   function mdInline(s) {
     return esc(s)
@@ -511,7 +593,7 @@
     const gen = String(DATA.generated_at || '').replace('T', ' ').slice(0, 16);
     $('#gen-time').textContent = '数据更新 ' + gen;
     $('#foot-gen').textContent = ' 生成时间：' + gen;
-    renderKpis(); renderFunnel(); renderAlerts(); renderChips(); renderTable(); renderReports();
+    renderKpis(); renderFunnel(); renderAlerts(); renderChips(); renderTable(); renderOrders(); renderReports();
   }
 
   // ---------------- 事件 ----------------
@@ -535,6 +617,7 @@
   });
   $('#q').addEventListener('input', (ev) => { state.q = ev.target.value; renderTable(); });
   $('#hide-closed').addEventListener('change', (ev) => { state.hideClosed = ev.target.checked; renderTable(); });
+  $('#order-filter').addEventListener('change', renderOrders);
   $('#lock-link').addEventListener('click', (ev) => {
     ev.preventDefault();
     try { sessionStorage.removeItem('ohm_pw'); } catch (e) {}
